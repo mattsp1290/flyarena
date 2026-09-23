@@ -43,4 +43,4 @@ Without `LAB_TEST_TOKEN`, the live browser test is explicitly skipped. See [vali
 - [Deployment and offline backend packaging](.agents/deployment.md)
 - [Reviewed implementation plan](.agents/plans/dgx-counterfactual-lab/00-overview.md)
 
-`./scripts/deploy.sh --package-backend` creates a backend source bundle without contacting a host. Static deployment and backend activation are separate operations. This development work does not deploy either service.
+`./scripts/deploy.sh --package-backend` creates a backend source bundle without contacting a host. Static deployment and backend activation are separate operations. For private deployments, the page reads its backend URL from generated `lab-config.json`; enter the backend access token at runtime. See the deployment guide for the active Tailscale configuration.

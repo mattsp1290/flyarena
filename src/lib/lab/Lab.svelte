@@ -1,10 +1,25 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { LabApi } from './api';
   import Replay from './Replay.svelte';
   import type { Job, Options, Result } from './types';
   let endpoint = $state('http://127.0.0.1:8765');
   let token = $state('');
+  // Generated deployment metadata contains only the private backend URL, never credentials.
+  onMount(() => {
+    if (!import.meta.env.PROD) return;
+    const configRequest = new AbortController();
+    void fetch(`${import.meta.env.BASE_URL}lab-config.json`, { signal: configRequest.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const config = await response.json();
+        if (typeof config.backend_url === 'string' && !busy) {
+          new LabApi(config.backend_url, ''); // Validate before accepting deployment metadata.
+          endpoint = config.backend_url;
+        }
+      }).catch(() => { /* Manual connection settings remain available. */ });
+    return () => configRequest.abort();
+  });
   let options = $state<Options>({ seed: 17, device: 'cuda', population: 32, generations: 12,
     training_seeds: 8, heldout_seeds: 16, ticks: 240 });
   let job = $state<Job | null>(null);

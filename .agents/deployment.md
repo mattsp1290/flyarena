@@ -105,4 +105,36 @@ The unauthenticated `/api/v1/health` route returns only model and health status.
 
 For a remote browser, loopback refers to the browser machine, so use a tunnel or an operator-managed HTTPS reverse proxy to the backend. Restrict access at that proxy, set a request-body limit and connection/time limits, and forward the authorization header. Avoid exposing the raw Docker port. Do not enter the token into an untrusted frontend or an unencrypted remote URL. Proxy/TLS configuration is outside this development change.
 
-For a future release, tag the built image with a release identifier, retain the previous image, stop only the lab container, then start the selected version using the same token/origins. Verify health, authenticated job completion and the browser journey before calling the release operational. On failure, stop the new lab container and restart the retained image. Active jobs are lost during restart. Static assets and the backend roll back independently; export results first. No production deployment or rollback has been performed for this backend.
+For a future release, tag the built image with a release identifier, retain the previous image, stop only the lab container, then start the selected version using the same token/origins. Verify health, authenticated job completion and the browser journey before calling the release operational. On failure, stop the new lab container and restart the retained image. Active jobs are lost during restart. Static assets and the backend roll back independently; export results first. The initial development validation did not deploy or exercise production rollback; the later private activation is recorded below.
+
+
+## Private Tailscale activation
+
+The lab is deployed privately over Tailscale. The frontend release includes
+`lab-config.json`, generated from `LAB_PUBLIC_URL` in the ignored deployment
+`.env`; it contains only the backend URL. The UI loads it at startup, so visitors
+do not need to replace a loopback address. Bearer tokens are never published.
+
+The Spark runs the named `flyarena-lab` Docker container with restart policy
+`unless-stopped`, bound only to loopback and its Tailscale address on port 8765.
+Its mode-0600 configuration is `~/.config/flyarena-lab/.env`; it holds `LAB_TOKEN`
+and the exact allowed frontend origin. This is a private HTTP connection carried
+over Tailscale, not a public Internet endpoint. No ingress, Apache, firewall or
+unrelated service configuration was changed for this activation.
+
+To retrieve the access token locally, read the `LAB_TOKEN` entry from that file
+and enter it into the deployed page's Access token field. To stop the deployed
+backend intentionally, use `docker stop flyarena-lab`. To resume it, use
+`docker start flyarena-lab`. Export any results before restarting it. The image
+is retained as `flyarena-lab:70e0e80`; do not replace another application's
+container or publish this backend on all interfaces.
+
+
+Private deployment verified on 2026-09-23: static release
+`20260923T222531Z-e0f393d1646d`, including byte-for-byte verification of HTML,
+assets and runtime metadata. A real Chromium session on the deployed site ran a
+CUDA experiment on NVIDIA GB10 (16 held-out seeds, 11 arms; training 2.52 seconds),
+selected and scrubbed a replay, downloaded valid evidence, and cancelled a second
+job. Unauthenticated job access returned 401, no browser errors occurred, and the
+existing homepage returned 200. The container was left running with automatic
+restart enabled. No existing web-host routes or other containers were changed.

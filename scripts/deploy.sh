@@ -55,6 +55,15 @@ npm ci --no-audit --no-fund
 npm run check
 npm run build -- --base "$base"
 [[ -f dist/index.html ]] || die 'Build did not produce dist/index.html.'
+# Runtime metadata: only the backend URL is published. Never publish its bearer token.
+LAB_PUBLIC_URL="${LAB_PUBLIC_URL:-http://127.0.0.1:8765}" node --input-type=module <<'CONFIG'
+import { writeFileSync } from 'node:fs';
+const url = new URL(process.env.LAB_PUBLIC_URL);
+if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+  throw new Error('LAB_PUBLIC_URL must be an HTTP(S) URL without credentials, query, or fragment');
+}
+writeFileSync('dist/lab-config.json', JSON.stringify({ backend_url: url.href.replace(/\/$/, '') }));
+CONFIG
 tar -czf dist/flyarena.tar.gz --exclude=flyarena.tar.gz -C dist .
 printf 'Built dist/ and dist/flyarena.tar.gz for %s\n' "$base"
 [[ "$mode" == --deploy ]] || exit 0
