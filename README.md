@@ -1,40 +1,46 @@
-# FlyArena
+# FlyArena — Circuit intervention lab
 
-A client-only 3D Connectome Arena proof of concept. The current milestone provides the tested Svelte application shell and the contracts that later simulation, connectome, rendering, and data work will implement.
+Train an authored recurrent controller, freeze its weights, then inspect what changes when groups of neurons are silenced. The DGX Spark backend runs batched synthetic foraging worlds; the Svelte UI shows paired held-out effects, replay trajectories and downloadable evidence.
 
-## Requirements
+This is an engineering experiment, **not a measured fly connectome or brain emulation**. The original deterministic browser arena remains in `src/lib/arena/`; this lab uses a separate, explicitly documented task.
 
-- Node.js 22.22.2 or newer within the Node 22 release line (developed with 22.22.3)
-- npm 10.x (developed with 10.9.8)
+## Run locally
 
-## Development
+Requires Node 22.22.2+ within Node 22, npm 10, Docker and (for GPU mode) NVIDIA Container Toolkit on ARM64 GB10. The initial image reuses a pinned NVIDIA runtime and is large (about 19 GB).
 
 ```bash
 npm ci
-npm run dev
+./scripts/lab.sh --build
+export LAB_TOKEN=$(openssl rand -hex 24)
+./scripts/lab.sh --cuda
 ```
 
-Vite prints the local development URL. No backend, credentials, database, or runtime service is required.
+In another terminal run `npm run dev -- --host 127.0.0.1`. Open the URL, enter `http://127.0.0.1:8765` and the token from your backend terminal into **Backend connection**, then select **Train & probe circuit**. The default run evaluates 11 arms across 16 held-out seeds. Quick validation settings run a tiny smoke experiment; they are not a meaningful learning benchmark.
 
-## Verification
+`--cpu` starts without GPU access; select **CPU reference** in the UI. A requested CUDA job fails explicitly if CUDA is unavailable. `LAB_PORT`, `LAB_CONTAINER_NAME`, and comma-separated `LAB_ORIGINS` configure local launch. Tokens are never stored by the UI or included in evidence exports.
+
+## Verify
 
 ```bash
-npm test -- --run
 npm run check
+npm test -- --run
 npm run build
+# Against the running backend, with its same token:
+LAB_TEST_TOKEN="$LAB_TOKEN" npm run test:e2e
+# CUDA numerical tests (includes CPU reference and API tests):
+docker run --rm --network none --gpus all \
+  -v "$PWD/backend/tests:/tests:ro" --entrypoint python \
+  flyarena-lab:local -m unittest discover -s /tests -v
 ```
 
-The production build is written to `dist/`. `npm run test:e2e` is reserved for the later Playwright browser suite and currently succeeds with no tests.
+Without `LAB_TEST_TOKEN`, the live browser test is explicitly skipped. See [validation results](docs/lab-validation.md) for actual hardware and browser evidence.
 
-## Deployment
+## Inspect and reproduce
 
-Use `./scripts/deploy.sh` for deployment. See [.agents/deployment.md](.agents/deployment.md)
-for configuration, hosting requirements, verification, and rollback. Actual hostnames,
-addresses, and SSH destinations belong only in the ignored `.env` file.
-
-## Architecture and model claims
-
-- [Architecture and closed-loop contract](docs/architecture.md)
+- [Task equations, experimental controls and limitations](docs/counterfactual-lab.md)
+- [Architecture](docs/architecture.md)
 - [Model-ledger vocabulary](docs/model-ledger.md)
+- [Deployment and offline backend packaging](.agents/deployment.md)
+- [Reviewed implementation plan](.agents/plans/dgx-counterfactual-lab/00-overview.md)
 
-FlyArena is an inspectable experiment POC, not a claim of whole-animal or brain emulation.
+`./scripts/deploy.sh --package-backend` creates a backend source bundle without contacting a host. Static deployment and backend activation are separate operations. This development work does not deploy either service.

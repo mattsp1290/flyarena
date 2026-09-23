@@ -9,8 +9,8 @@ deployment URL, SSH destination, and confirmed dedicated app directory. `.env`
 is trusted shell configuration and is ignored by Git. Never put actual hostnames,
 IP addresses, or SSH destinations in tracked documentation, scripts, or `VITE_*`
 variables. The backend placement requested by the owner is recorded as
-`BACKEND_SSH` in `.env`. This app currently has no backend, database, or daemon;
-deploy any future backend services on that designated machine.
+`BACKEND_SSH` in `.env`. The original static app needed no backend. The optional circuit lab backend is
+described below; use the designated machine for any future backend activation.
 
 ## Hosting contract
 
@@ -86,3 +86,23 @@ HTML/asset verification. A Chromium smoke check confirmed the `/fly` redirect,
 rendered application, and absence of failed resources or JavaScript errors.
 The existing homepage continued to return HTTP 200. Svelte/TypeScript checks
 and all 58 unit tests passed. Sensitive connection details remain in `.env`.
+
+## Optional DGX circuit lab backend
+
+The circuit lab now has a separate Python backend. The historical static deployment above does not launch it. The development work for this lab does not run deployment or contact infrastructure destinations.
+
+Create an offline bundle, without `.env` or remote actions:
+
+```bash
+./scripts/deploy.sh --package-backend
+```
+
+`dist/flyarena-backend.tar.gz` contains only the Dockerfile, Python project metadata/source and local launcher. Extract it in a dedicated checkout/release directory on the intended ARM64 machine. The operator can build with `./scripts/lab.sh --build` and start with a securely supplied `LAB_TOKEN` using `./scripts/lab.sh --cuda`. Default host binding is `127.0.0.1:8765`; the ASGI server binds `0.0.0.0:8000` inside the container. `--cpu` omits GPU access. Run one ASGI worker only.
+
+The verified initial image pins an NVIDIA ARM64 runtime by immutable digest. It is about 19 GB and contains more software than the lab needs. NVIDIA Container Toolkit and a functioning compatible driver are required for GPU execution. The application runs unprivileged with a read-only root filesystem, writable temporary cache, a 6 GiB RAM limit and a 2 GiB PyTorch allocator limit. These limits do not fully isolate DGX unified memory; leave room for other workloads.
+
+The unauthenticated `/api/v1/health` route returns only model and health status. All job routes require `Authorization: Bearer <token>`. Browser tokens must be entered at runtime, never compiled into static assets. The default allowed origins are the loopback development and preview URLs. Set `LAB_ORIGINS` to exact approved origins if they differ. Wildcard origins are rejected.
+
+For a remote browser, loopback refers to the browser machine, so use a tunnel or an operator-managed HTTPS reverse proxy to the backend. Restrict access at that proxy, set a request-body limit and connection/time limits, and forward the authorization header. Avoid exposing the raw Docker port. Do not enter the token into an untrusted frontend or an unencrypted remote URL. Proxy/TLS configuration is outside this development change.
+
+For a future release, tag the built image with a release identifier, retain the previous image, stop only the lab container, then start the selected version using the same token/origins. Verify health, authenticated job completion and the browser journey before calling the release operational. On failure, stop the new lab container and restart the retained image. Active jobs are lost during restart. Static assets and the backend roll back independently; export results first. No production deployment or rollback has been performed for this backend.

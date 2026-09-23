@@ -1,24 +1,27 @@
 # Architecture
 
-FlyArena is a client-only static Svelte application. Vite builds the application into `dist/`; there is no server, account system, multiplayer service, training service, database, or claim of full biomechanical fly simulation.
+FlyArena's current UI is a synthetic circuit intervention lab. Vite builds the Svelte browser application into `dist/`. An optional local Python service performs training and intervention evaluation on CPU or the DGX Spark GPU. Neither service has accounts, a database or a claim of biological emulation.
 
-## Component boundaries
+## Boundaries
 
-- **Application shell (`src/App.svelte`)** owns layout and the accessible regions for the arena, experiment controls, telemetry, and model ledger.
-- **Arena model (`src/lib/arena/`, proposed)** will own deterministic plain-data world state, observations, decoded actions, and replay snapshots. It must not depend on Three.js or DOM APIs.
-- **Connectome model (`src/lib/connectome/`, proposed)** will own graph parsing, the synchronous CPU oracle, topology controls, and compact neural telemetry.
-- **Worker boundary (`src/lib/worker/`, proposed)** will run neural steps away from the main thread through a versioned message protocol.
-- **Renderer (`src/lib/render/`, proposed)** will treat interpolated arena snapshots as read-only presentation data. Camera and frame timing must not alter simulation outcomes.
-- **UI panels (`src/lib/ui/`, proposed)** will issue explicit experiment commands and present telemetry and provenance without bypassing the declared model contracts.
+- `src/App.svelte` mounts `src/lib/lab/Lab.svelte`, which owns experiment controls and serial polling. The bearer token exists only in page memory.
+- `src/lib/lab/api.ts` owns the versioned HTTP client. Requests are explicit; submissions are never automatically retried.
+- `src/lib/lab/Replay.svelte` displays sampled trajectories. Scrubbing, selection and viewport size never affect numerical results.
+- `backend/flyarena_lab/model.py` owns batched synthetic worlds, egocentric sensors and recurrent dynamics. It has no web or rendering dependencies.
+- `backend/flyarena_lab/experiment.py` validates bounds, evolves the readout, freezes it for matched held-out interventions, and produces evidence exports.
+- `backend/flyarena_lab/service.py` owns authentication, one compute thread, cancellation, terminal-job retention and the `/api/v1` HTTP boundary. Run exactly one ASGI worker; there is no shared job store.
+- `backend/flyarena_lab/cli.py` runs experiments and reevaluates exports without a server.
 
-## Closed-loop contract
+The original `src/lib/arena/` deterministic two-agent browser model remains independently tested. Its physics, configuration and snapshots are not the GPU task's contract. Other worktrees' renderer and browser neural integrations are not dependencies of this lab.
 
-Each fixed world tick follows one conceptual order:
+## Control flow
 
-**observe → encode → K neural substeps → aggregate → decode → world step → telemetry**
+For every fixed GPU task tick: observe → authored sensory projection → recurrent update → persistent intervention mask → frozen motor readout → bounded action → world step → scores. Absolute coordinates never enter the neural controller. During training, readout candidates share seeds and rewards; during evaluation, arms share weights and held-out seeds.
 
-The sensory encoder and action decoder are shared by all experimental arms. No renderer, camera, animation state, hidden pathfinder, or privileged map coordinate may bypass the observation contract. Rendering is decoupled from the fixed simulation timestep.
+One request creates one ephemeral job. Progress is protected by a lock. Completion, cancellation and failures produce distinct terminal states. The service rejects new work while its worker is alive. Completed result data is immutable after publication. Restart loses jobs; JSON export is the persistence boundary.
 
-## Current scope
+## Operation
 
-This foundation bean implements only the static shell, test harness, and architecture/model vocabulary. Simulation, Worker execution, graph artifacts, Three.js rendering, closed-loop integration, browser performance tests, and deployment belong to later Beans work packages.
+`scripts/lab.sh` builds and starts a local container, binding the host port only on loopback. `scripts/deploy.sh --package-backend` creates an offline source/runtime bundle. Backend operations remain independent of static-site release activation. Public access requires an operator-managed authenticated TLS proxy and explicit CORS origins. This work does not configure infrastructure or deploy services.
+
+See [experimental contract](counterfactual-lab.md), [validation evidence](lab-validation.md), and [deployment guide](../.agents/deployment.md).
