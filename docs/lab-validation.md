@@ -70,3 +70,35 @@ Launch the backend per README. Submit the following body to `/api/v1/jobs`, usin
 ```
 
 Repeat with `device` set to `cpu`. Timings vary with warmup, concurrent workloads and hardware state. No performance threshold is imposed by the tests. The CLI and [experimental contract](counterfactual-lab.md) describe frozen-weight reevaluation.
+
+## Completion audit — 2026-09-24
+
+Revalidated the implementation at `a32a80a` in the separate
+`feat/dgx-counterfactual-lab` worktree. The reviewed plan remains under
+`.agents/plans/dgx-counterfactual-lab/`; implementation is committed in
+`70e0e80`, with subsequent runtime-configuration work in `a32a80a`.
+
+- Node 22.22.3: `npm run check` reported zero errors/warnings;
+  `npm test -- --run` passed all 62 tests; `npm run build` succeeded.
+- `./scripts/lab.sh --build` reproduced image
+  `sha256:ed601b4bd36af63ce14edc27e8181fe84c06fa5fc1226534742829b42cfe34b6`.
+  All nine backend tests passed in that image with GPU access, including actual
+  CPU/CUDA frozen-weight agreement and the service lifecycle tests.
+- Started a separate temporary container through `scripts/lab.sh --cuda` on
+  loopback port 18765, using a fresh ephemeral token. Ran the live Playwright
+  test once with `LAB_TEST_DEVICE=cuda` and once with `LAB_TEST_DEVICE=cpu`;
+  both passed without skips. Each exercised job submission, completion,
+  intervention selection, timeline scrubbing, JSON export and cancellation.
+  Desktop and 390px screenshots were visually inspected; no horizontal
+  overflow or browser errors were reported.
+- SHA-256 hashes of both retained benchmark exports match
+  `docs/lab-benchmark.json`; their recorded results and runtime measurements
+  match the exports. Reexecuting the CLI against the saved CUDA export in the
+  pinned runtime reproduced all 11 arms and every sampled replay frame exactly.
+- Shell syntax checks and `./scripts/deploy.sh --package-backend` passed.
+  The archive contains only the eight intended backend/runtime files.
+
+The temporary browser/backend processes were stopped after verification.
+This audit used no Beans workflow and performed no deployment; the preexisting
+lab and LLM services were left running unchanged. The historical private
+activation is documented separately in `.agents/deployment.md`.
