@@ -1,5 +1,11 @@
 # FlyArena
 
+> **Status: Parked (2026-12-12)** — This experiment is currently parked and cleaned off the local DGX Spark machine. All local-only work was preserved on GitHub before removal:
+> - Archived branches: run `git branch -r --list 'origin/archive/*'`
+>   - `archive/feat/dgx-counterfactual-lab` (preserved from local `feat/dgx-counterfactual-lab`, DGX counterfactual lab worktree)
+>   - `archive/feat/pxo5-trained-null-sample` (preserved from local `feat/pxo5-trained-null-sample`)
+> - Other remote branches: `origin/fix/base-path-assets`, `origin/fix/golden-cross-arch`
+
 A connectome experiment workbench with a default client-only 3D arena: a reproducible 90-second arena experiment comparing a pinned, measured MaleCNS-derived connectome against seeded degree-preserving and disconnected controls, with a closed-loop simulation/render pipeline, an inspectable model ledger, and browser/CI/performance gates.
 
 ## Requirements
